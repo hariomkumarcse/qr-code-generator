@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>QR Scribe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: slim brand header, headline, then a two-panel workspace (text in, QR out); footer closes the page. */
+:root {
+  --bg: #eef2ef;
+  --surface: #ffffff;
+  --surface-2: #f5f8f6;
+  --fg: #12201b;
+  --muted: #587068;
+  --line: #d5ded9;
+  --accent: #0b6e63;
+  --accent-hover: #095a51;
+  --accent-fg: #ffffff;
+  --ok: #15803d;
+  --warn: #a16207;
+  --danger: #b91c1c;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c1311;
+    --surface: #131d1a;
+    --surface-2: #182420;
+    --fg: #e6efeb;
+    --muted: #93a8a0;
+    --line: #25352f;
+    --accent: #34d3b6;
+    --accent-hover: #5be0c8;
+    --accent-fg: #062a24;
+    --ok: #4ade80;
+    --warn: #facc15;
+    --danger: #f87171;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c1311;
+  --surface: #131d1a;
+  --surface-2: #182420;
+  --fg: #e6efeb;
+  --muted: #93a8a0;
+  --line: #25352f;
+  --accent: #34d3b6;
+  --accent-hover: #5be0c8;
+  --accent-fg: #062a24;
+  --ok: #4ade80;
+  --warn: #facc15;
+  --danger: #f87171;
+  color-scheme: dark;
+}
+
+/* Dark palettes (Emerald is the default dark look above) */
+:root[data-theme="dark"][data-palette="ocean"] { --bg: #0a1220; --surface: #101b2e; --surface-2: #15233a; --fg: #e5ecf7; --muted: #8fa3c0; --line: #22344f; --accent: #4da3ff; --accent-hover: #7bbcff; --accent-fg: #04182e; }
+:root[data-theme="dark"][data-palette="violet"] { --bg: #120d1f; --surface: #1a1430; --surface-2: #211a3c; --fg: #ece8f8; --muted: #a197c4; --line: #31284f; --accent: #a78bfa; --accent-hover: #bfa9ff; --accent-fg: #1a0f3a; }
+:root[data-theme="dark"][data-palette="rose"] { --bg: #1a0d12; --surface: #24131a; --surface-2: #2d1922; --fg: #f7e8ed; --muted: #c29aa8; --line: #43242f; --accent: #fb7185; --accent-hover: #fd93a3; --accent-fg: #3a0a14; }
+:root[data-theme="dark"][data-palette="amber"] { --bg: #17110a; --surface: #211810; --surface-2: #2a1f14; --fg: #f5ece0; --muted: #bfa88a; --line: #3d2e1d; --accent: #fbbf24; --accent-hover: #fcd05a; --accent-fg: #2e1d00; }
+:root[data-theme="dark"][data-palette="graphite"] { --bg: #0f1419; --surface: #171d24; --surface-2: #1e2630; --fg: #e8edf2; --muted: #98a5b3; --line: #2b3541; --accent: #cbd5e1; --accent-hover: #e2e8f0; --accent-fg: #0f1419; }
+:root[data-theme="dark"][data-palette="amoled"] { --bg: #000000; --surface: #0a0a0a; --surface-2: #121212; --fg: #f2f2f2; --muted: #9a9a9a; --line: #232323; --accent: #a3e635; --accent-hover: #bef264; --accent-fg: #0f1a00; }
+:root[data-theme="light"] { color-scheme: light; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.55 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* Header */
+.top { background: var(--surface); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 14px; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 700; font-size: 1.25rem; letter-spacing: -0.01em; }
+.brand svg { width: 30px; height: 30px; color: var(--accent); flex: none; }
+.pill { font-size: 0.8125rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+
+.right { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px 14px; }
+.top .wrap { flex-wrap: wrap; }
+.mode { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface-2); }
+.mode button { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 0; background: transparent; color: var(--fg); padding: 6px 12px; font-size: 0.8125rem; font-weight: 500; }
+.mode button svg { width: 15px; height: 15px; flex: none; }
+.mode button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.swatches { display: inline-flex; align-items: center; gap: 8px; }
+.swatches button { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
+.swatches button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--fg); }
+.swatches button:hover { transform: scale(1.12); }
+@media (prefers-reduced-motion: reduce) { .swatches button:hover { transform: none; } }
+
+/* Intro */
+.intro { padding-block: 40px 8px; }
+.intro h1 { margin: 0 0 8px; font-family: var(--font-display); font-weight: 700; font-size: clamp(1.75rem, 4.5vw, 2.75rem); line-height: 1.1; letter-spacing: -0.02em; text-wrap: balance; }
+.intro p { margin: 0; max-width: 60ch; color: var(--muted); font-size: 1.0625rem; }
+
+/* Workspace */
+.work { padding-block: 24px 40px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 24px; align-items: stretch; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; min-width: 0; display: flex; flex-direction: column; }
+.card h2 { margin: 0; font-family: var(--font-display); font-size: 1.125rem; font-weight: 700; }
+.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.note { font-size: 0.8125rem; color: var(--muted); }
+
+textarea {
+  display: block; width: 100%; flex: 1 1 auto; min-height: 280px; resize: none;
+  padding: 14px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface-2); color: var(--fg);
+  font: 400 15px/1.6 var(--font-mono); tab-size: 4; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+textarea::placeholder { color: var(--muted); }
+textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent); }
+
+.counts { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0 6px; font: 400 0.8125rem var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.counts b { color: var(--fg); font-weight: 500; }
+.meter { height: 5px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width 0.15s ease; }
+.meter.over i { background: var(--danger); }
+
+fieldset { margin: 18px 0 0; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: 8px; font-size: 0.875rem; font-weight: 600; }
+.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface-2); }
+.seg label { position: relative; text-align: center; padding: 9px 6px; font-size: 0.875rem; cursor: pointer; border-left: 1px solid var(--line); }
+.seg label:first-child { border-left: 0; }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg label:has(input:checked) { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -3px; }
+.help { margin: 8px 0 0; font-size: 0.8125rem; color: var(--muted); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; align-items: center; }
+button { font: inherit; cursor: pointer; border-radius: 10px; }
+.btn-primary { background: var(--accent); color: var(--accent-fg); border: 0; padding: 13px 26px; font-weight: 600; font-size: 1rem; }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-ghost { background: var(--surface-2); color: var(--fg); border: 1px solid var(--line); padding: 12px 18px; font-size: 0.9375rem; }
+.btn-ghost:hover { border-color: var(--muted); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.kbd { margin-left: auto; font-size: 0.8125rem; color: var(--muted); }
+
+.msg { margin: 12px 0 0; font-size: 0.875rem; min-height: 1.3em; }
+.msg.err { color: var(--danger); }
+.msg.stale { color: var(--warn); }
+
+/* QR panel */
+.qr-frame { width: 100%; max-width: 440px; margin: 0 auto; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.qr-frame img { display: block; width: 100%; height: auto; max-width: 100%; image-rendering: pixelated; }
+.qr-empty { aspect-ratio: 1 / 1; display: grid; place-items: center; text-align: center; color: #54655f; font-size: 0.9375rem; padding: 24px; }
+.verify { display: flex; align-items: flex-start; gap: 8px; margin: 16px auto 0; width: 100%; max-width: 440px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 0.875rem; }
+.verify.ok { color: var(--ok); border-color: currentColor; }
+.verify.warn { color: var(--warn); border-color: currentColor; }
+.verify span { color: var(--fg); }
+.verify svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+.meta { width: 100%; max-width: 440px; margin: 12px auto 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font: 400 0.8125rem var(--font-mono); color: var(--muted); }
+.save-tip { width: 100%; max-width: 440px; margin: 10px auto 0; font-size: 0.8125rem; color: var(--muted); }
+
+
+/* Download panel */
+.dl { width: 100%; max-width: 440px; margin: 18px auto 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.dl h3 { margin: 0 0 10px; font-family: var(--font-display); font-size: 1rem; }
+.dl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.field { min-width: 0; }
+.field.full { grid-column: 1 / -1; }
+.field > label { display: block; margin-bottom: 4px; font-size: 0.8125rem; font-weight: 600; }
+.field select, .field input[type="text"], .field input[type="number"] {
+  width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface-2); color: var(--fg); font: inherit; font-size: 0.9375rem; min-width: 0;
+}
+.field select:focus, .field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent); }
+.field input[type="color"] { display: block; width: 100%; height: 40px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); cursor: pointer; }
+.field input[type="range"] { width: 100%; accent-color: var(--accent); }
+.check { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+.check[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.dl .btn-primary { width: 100%; margin-top: 14px; }
+.dl-info { margin: 8px 0 0; font-size: 0.8125rem; color: var(--muted); min-height: 1.3em; }
+.dl-info.warn { color: var(--warn); }
+
+/* Strengths strip */
+.points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding-block: 8px 48px; }
+.points div { border-top: 2px solid var(--line); padding-top: 14px; }
+.points h3 { margin: 0 0 4px; font-family: var(--font-display); font-size: 1rem; }
+.points p { margin: 0; font-size: 0.9375rem; color: var(--muted); }
+
+/* Footer */
+footer { background: var(--surface); border-top: 1px solid var(--line); }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 24px; padding-block: 20px; font-size: 0.875rem; color: var(--muted); }
+.links { display: flex; gap: 18px; }
+.links a { color: var(--accent); font-weight: 500; text-decoration: none; }
+.links a:hover { text-decoration: underline; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+@media (max-width: 820px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .points { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .intro { padding-block: 28px 4px; }
+  .kbd { display: none; }
+  .pill { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .meter i { transition: none; } }
+</style>
+<script>
+(function () {
+  var m = null, p = null;
+  try { m = localStorage.getItem('qrs-mode'); p = localStorage.getItem('qrs-palette'); } catch (e) {}
+  if (m !== 'light' && m !== 'dark') m = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  if (['emerald','ocean','violet','rose','amber','graphite','amoled'].indexOf(p) < 0) p = 'emerald';
+  document.documentElement.setAttribute('data-theme', m);
+  document.documentElement.setAttribute('data-palette', p);
+})();
+</script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="currentColor">
+        <path d="M2 2h12v12H2V2Zm4 4v4h4V6H6Zm12-4h12v12H18V2Zm4 4v4h4V6h-4ZM2 18h12v12H2V18Zm4 4v4h4v-4H6Zm12-4h4v4h-4v-4Zm4 4h4v4h-4v-4Zm-4 4h4v4h-4v-4Zm8-4h4v8h-4v-8Z"/>
+      </svg>
+      QR Scribe
+    </div>
+    <div class="right">
+      <div class="swatches" id="swatches" role="group" aria-label="Dark theme colors" hidden><button type="button" data-palette="emerald" style="background:#34d3b6" aria-label="Emerald dark theme" title="Emerald" aria-pressed="false"></button><button type="button" data-palette="ocean" style="background:#4da3ff" aria-label="Ocean dark theme" title="Ocean" aria-pressed="false"></button><button type="button" data-palette="violet" style="background:#a78bfa" aria-label="Violet dark theme" title="Violet" aria-pressed="false"></button><button type="button" data-palette="rose" style="background:#fb7185" aria-label="Rose dark theme" title="Rose" aria-pressed="false"></button><button type="button" data-palette="amber" style="background:#fbbf24" aria-label="Amber dark theme" title="Amber" aria-pressed="false"></button><button type="button" data-palette="graphite" style="background:#cbd5e1" aria-label="Graphite dark theme" title="Graphite" aria-pressed="false"></button><button type="button" data-palette="amoled" style="background:#a3e635" aria-label="AMOLED dark theme" title="AMOLED" aria-pressed="false"></button></div>
+      <div class="mode" role="group" aria-label="Color mode">
+        <button type="button" data-mode="light" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="3.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4"/></svg> Light</button>
+        <button type="button" data-mode="dark" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 11.5A7 7 0 0 1 8.5 3.5a7 7 0 1 0 8 8z"/></svg> Dark</button>
+      </div>
+      <span class="pill">Made by Hariom Kumar</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap intro">
+    <h1>Write anything. Scan it back exactly.</h1>
+    <p>Type or paste any text, press Generate, and get a QR code that returns your words with every letter, space and line break unchanged.</p>
+  </div>
+
+  <div class="wrap work">
+    <div class="grid">
+      <section class="card" aria-labelledby="in-h">
+        <div class="card-head">
+          <h2 id="in-h">Your text</h2>
+          <span class="note" id="sampleNote">Example text. Replace it with yours.</span>
+        </div>
+        <label for="text" class="note" style="display:block;margin-bottom:8px">Any language, symbols, spaces and new lines are all kept.</label>
+        <textarea id="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Type or paste your text here…"></textarea>
+
+        <div class="counts" aria-live="polite">
+          <span><b id="cChars">0</b> characters</span>
+          <span><b id="cLines">0</b> lines</span>
+          <span><b id="cBytes">0</b> / 2,900 bytes</span>
+        </div>
+        <div class="meter" id="meter" aria-hidden="true"><i id="meterFill"></i></div>
+
+        <fieldset>
+          <legend>Scan strength</legend>
+          <div class="seg">
+            <label for="lvC"><input type="radio" name="level" id="lvC" value="compact">Compact</label>
+            <label for="lvB"><input type="radio" name="level" id="lvB" value="balanced" checked>Balanced</label>
+            <label for="lvS"><input type="radio" name="level" id="lvS" value="sturdy">Sturdy</label>
+          </div>
+          <p class="help">Balanced suits most uses. Choose Sturdy for printing or small sizes, Compact for very long text.</p>
+        </fieldset>
+
+        <div class="actions">
+          <button type="button" class="btn-primary" id="gen">Generate QR code</button>
+          <button type="button" class="btn-ghost" id="clear">Clear</button>
+          <button type="button" class="btn-ghost" id="example">Use example</button>
+          <span class="kbd">Ctrl + Enter</span>
+        </div>
+        <p class="msg" id="msg" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="card" aria-labelledby="out-h">
+        <div class="card-head">
+          <h2 id="out-h">Your QR code</h2>
+        </div>
+        <div class="qr-frame" id="frame">
+          <div class="qr-empty" id="empty">Your QR code appears here after you press Generate.</div>
+          <img id="qrImg" alt="QR code containing your text" hidden>
+        </div>
+        <div class="verify" id="verify" hidden></div>
+        <div class="meta" id="meta" hidden></div>
+        <p class="save-tip" id="saveTip" hidden>Choose a format below and press Download to save your QR code.</p>
+
+        <div class="dl" id="dl" hidden>
+          <h3>Download</h3>
+          <div class="dl-grid">
+            <div class="field">
+              <label for="fmt">File format</label>
+              <select id="fmt">
+                <option value="png">PNG (image)</option>
+                <option value="jpg">JPG (image)</option>
+                <option value="webp">WebP (image)</option>
+                <option value="svg">SVG (vector)</option>
+                <option value="pdf">PDF (vector)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="size">Size</label>
+              <select id="size">
+                <option value="256">256 px</option>
+                <option value="512">512 px</option>
+                <option value="1024" selected>1024 px</option>
+                <option value="2048">2048 px</option>
+                <option value="4096">4096 px</option>
+                <option value="custom">Custom…</option>
+              </select>
+            </div>
+            <div class="field full" id="customWrap" hidden>
+              <label for="customSize">Custom size (pixels, 100 to 8000)</label>
+              <input type="number" id="customSize" min="100" max="8000" step="1" value="800" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label for="fg">QR color</label>
+              <input type="color" id="fg" value="#000000">
+            </div>
+            <div class="field">
+              <label for="bg">Background color</label>
+              <input type="color" id="bg" value="#ffffff">
+            </div>
+            <div class="field full" id="qualWrap" hidden>
+              <label for="quality">Quality: <span id="qualVal">92</span>%</label>
+              <input type="range" id="quality" min="50" max="100" value="92">
+            </div>
+            <div class="field full">
+              <label for="fname">File name</label>
+              <input type="text" id="fname" value="qr-code" maxlength="80" autocomplete="off" spellcheck="false">
+            </div>
+            <label class="check" id="trLabel"><input type="checkbox" id="transparent"> Transparent background</label>
+            <label class="check"><input type="checkbox" id="border" checked> Include white border</label>
+          </div>
+          <button type="button" class="btn-primary" id="dlBtn">Download PNG</button>
+          <p class="dl-info" id="dlInfo" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="wrap points">
+    <div>
+      <h3>Every character kept</h3>
+      <p>Spaces, tabs, blank lines and symbols are encoded as typed. Nothing is trimmed or reformatted.</p>
+    </div>
+    <div>
+      <h3>Checked before you scan</h3>
+      <p>The page reads its own QR code back and compares the result with your text, so you know it matches.</p>
+    </div>
+    <div>
+      <h3>Private by design</h3>
+      <p>The code is made on your device. Your text is never uploaded or stored anywhere.</p>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>&copy; 2026 Hariom Kumar. QR Scribe turns plain text into a QR code.</span>
+    <span class="links">
+      <a href="https://github.com/hariomkumarcse" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a href="https://www.linkedin.com/in/hariom-kumar-cse/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+    </span>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var ta = $('text'), msg = $('msg'), img = $('qrImg'), empty = $('empty');
+  var verifyEl = $('verify'), metaEl = $('meta'), saveTip = $('saveTip'), sampleNote = $('sampleNote');
+  var MAX_BYTES = 2900;
+  var lastText = null;
+  var lastQr = null;
+
+  var SAMPLE = 'Hello! Welcome to QR Scribe.\n\nThis line has   extra   spaces.\n    This line is indented, with symbols: @ # & % ₹\nनमस्ते — any language works too.';
+
+  var ORDER = { compact: ['L'], balanced: ['M', 'L'], sturdy: ['Q', 'M', 'L'] };
+
+  var enc = new TextEncoder();
+  function utf8(s) { return Array.prototype.slice.call(enc.encode(s)); }
+  if (typeof qrcode !== 'undefined') { qrcode.stringToBytes = utf8; }
+
+  function level() {
+    var r = document.querySelector('input[name="level"]:checked');
+    return r ? r.value : 'balanced';
+  }
+
+  function counts() {
+    var t = ta.value;
+    var bytes = enc.encode(t).length;
+    $('cChars').textContent = Array.from(t).length.toLocaleString();
+    $('cLines').textContent = (t.length ? t.split('\n').length : 0).toLocaleString();
+    $('cBytes').textContent = bytes.toLocaleString();
+    $('meterFill').style.width = Math.min(100, (bytes / MAX_BYTES) * 100) + '%';
+    $('meter').classList.toggle('over', bytes > MAX_BYTES);
+  }
+
+  function setMsg(text, kind) {
+    msg.textContent = text || '';
+    msg.className = 'msg' + (kind ? ' ' + kind : '');
+  }
+
+  function build(text, lv) {
+    var qr = qrcode(0, lv);
+    qr.addData(text, 'Byte');
+    qr.make();
+    return qr;
+  }
+
+  var ICON_OK = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M6.5 10.5l2.5 2.5 4.5-5"/></svg>';
+  var ICON_WARN = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.5l8 14H2l8-14z"/><path d="M10 8v3.5M10 14h.01"/></svg>';
+
+  function showVerify(kind, text) {
+    verifyEl.hidden = false;
+    verifyEl.className = 'verify ' + kind;
+    verifyEl.innerHTML = (kind === 'ok' ? ICON_OK : ICON_WARN) + '<span></span>';
+    verifyEl.querySelector('span').textContent = text;
+  }
+
+  function generate() {
+    var text = ta.value.replace(/\r\n?/g, '\n');
+    if (!text.length) {
+      setMsg('Type or paste some text first.', 'err');
+      ta.focus();
+      return;
+    }
+    if (typeof qrcode === 'undefined') {
+      setMsg('The QR engine did not load. Check your connection and reload the page.', 'err');
+      return;
+    }
+    var qr = null, used = null, order = ORDER[level()];
+    for (var i = 0; i < order.length; i++) {
+      try { qr = build(text, order[i]); used = order[i]; break; } catch (e) { qr = null; }
+    }
+    if (!qr) {
+      setMsg('This text is too long for one QR code. Shorten it to about 2,900 bytes or fewer.', 'err');
+      return;
+    }
+
+    lastQr = qr;
+    var n = qr.getModuleCount(), quiet = 4, total = n + quiet * 2;
+    var scale = Math.max(4, Math.floor(720 / total));
+    var size = total * scale;
+    var cv = document.createElement('canvas');
+    cv.width = size; cv.height = size;
+    var ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#000000';
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        if (qr.isDark(r, c)) ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+      }
+    }
+    img.hidden = false;
+    empty.hidden = true;
+    saveTip.hidden = false;
+    $('dl').hidden = false;
+    updateDl();
+
+    var version = (n - 17) / 4;
+    var names = { L: 'Compact', M: 'Balanced', Q: 'Sturdy' };
+    metaEl.hidden = false;
+    metaEl.innerHTML = '';
+    [('Version ' + version), (n + '×' + n + ' modules'), ('Strength: ' + names[used])].forEach(function (s) {
+      var sp = document.createElement('span'); sp.textContent = s; metaEl.appendChild(sp);
+    });
+
+    var verdict = 'skip';
+    if (typeof jsQR === 'function') {
+      try {
+        var d = ctx.getImageData(0, 0, size, size);
+        var res = jsQR(d.data, size, size, { inversionAttempts: 'dontInvert' });
+        if (res) {
+          var got;
+          try {
+            got = res.binaryData ? new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(res.binaryData)) : res.data;
+          } catch (e) { got = res.data; }
+          verdict = (got === text) ? 'ok' : 'bad';
+        } else { verdict = 'none'; }
+      } catch (e) { verdict = 'skip'; }
+    }
+    if (verdict === 'ok') {
+      showVerify('ok', 'Checked: scanning this code returns your exact text (' + Array.from(text).length.toLocaleString() + ' characters, ' + text.split('\n').length + ' lines).');
+    } else if (verdict === 'bad') {
+      showVerify('warn', 'The built-in check found a difference. Try the Sturdy setting, or shorten the text.');
+    } else {
+      verifyEl.hidden = true;
+    }
+
+    lastText = ta.value;
+    var note = '';
+    if (used !== order[0]) note = 'Your text is long, so the strength was lowered to ' + names[used] + ' to fit.';
+    setMsg(note, '');
+  }
+
+  function onEdit() {
+    counts();
+    sampleNote.hidden = true;
+    if (lastText !== null && ta.value !== lastText) {
+      setMsg('Text changed. Press Generate QR code to update the image.', 'stale');
+    } else if (lastText !== null) {
+      setMsg('', '');
+    }
+  }
+
+  ta.addEventListener('input', onEdit);
+  ta.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); generate(); }
+  });
+  $('gen').addEventListener('click', generate);
+  $('clear').addEventListener('click', function () {
+    ta.value = '';
+    sampleNote.hidden = true;
+    counts();
+    img.hidden = true; empty.hidden = false;
+    verifyEl.hidden = true; metaEl.hidden = true; saveTip.hidden = true;
+    $('dl').hidden = true; lastQr = null;
+    $('frame').removeAttribute('style');
+    lastText = null;
+    setMsg('', '');
+    ta.focus();
+  });
+  $('example').addEventListener('click', function () {
+    ta.value = SAMPLE;
+    sampleNote.hidden = false;
+    counts();
+    generate();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="level"]'), function (r) {
+    r.addEventListener('change', function () { if (ta.value.length) generate(); });
+  });
+
+  /* ---------- Download ---------- */
+  var fmtEl = $('fmt'), sizeEl = $('size'), customEl = $('customSize'), fgEl = $('fg'), bgEl = $('bg');
+  var trEl = $('transparent'), borderEl = $('border'), qualEl = $('quality'), fnameEl = $('fname');
+  var dlBtn = $('dlBtn'), dlInfo = $('dlInfo');
+  var FMT = {
+    png:  { ext: 'png',  mime: 'image/png',  label: 'PNG' },
+    jpg:  { ext: 'jpg',  mime: 'image/jpeg', label: 'JPG' },
+    webp: { ext: 'webp', mime: 'image/webp', label: 'WebP' },
+    svg:  { ext: 'svg',  mime: 'image/svg+xml', label: 'SVG' },
+    pdf:  { ext: 'pdf',  mime: 'application/pdf', label: 'PDF' }
+  };
+
+  function reqSize() {
+    var v = sizeEl.value === 'custom' ? parseInt(customEl.value, 10) : parseInt(sizeEl.value, 10);
+    if (!isFinite(v)) v = 1024;
+    return Math.max(100, Math.min(8000, v));
+  }
+  function hexToRgb(h) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(h) || [null, '000000'];
+    var n = parseInt(m[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function lum(rgb) {
+    var a = rgb.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+  }
+  function geometry() {
+    var n = lastQr.getModuleCount(), quiet = borderEl.checked ? 4 : 0, total = n + quiet * 2;
+    var scale = Math.max(1, Math.floor(reqSize() / total));
+    return { n: n, quiet: quiet, total: total, scale: scale, px: total * scale };
+  }
+
+  function updateDl() {
+    if (!lastQr) return;
+    var f = fmtEl.value, info = FMT[f];
+    var lossy = (f === 'jpg' || f === 'webp');
+    var vector = (f === 'svg' || f === 'pdf');
+    $('qualWrap').hidden = !lossy;
+    $('customWrap').hidden = sizeEl.value !== 'custom';
+    // JPG has no transparency
+    trEl.disabled = (f === 'jpg');
+    if (f === 'jpg') trEl.checked = false;
+    $('trLabel').setAttribute('aria-disabled', f === 'jpg' ? 'true' : 'false');
+    bgEl.disabled = trEl.checked;
+    dlBtn.textContent = 'Download ' + info.label;
+
+    var g = geometry(), notes = [];
+    notes.push(vector ? ('Vector file, stays sharp at any size (page set to ' + g.px + ' px).') : ('Output: ' + g.px + ' × ' + g.px + ' px.'));
+    var warn = false;
+    var lf = lum(hexToRgb(fgEl.value)), lb = lum(hexToRgb(bgEl.value));
+    var ratio = (Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05);
+    if (!trEl.checked && ratio < 3) { notes.push('Low contrast: the code may not scan. Use a darker QR color.'); warn = true; }
+    else if (!trEl.checked && lf > lb) { notes.push('Light QR on a dark background: some scanners cannot read this.'); warn = true; }
+    if (trEl.checked) { notes.push('Transparent background: place it on a light surface so it scans.'); warn = true; }
+    if (!borderEl.checked) { notes.push('Without a border some scanners may fail.'); warn = true; }
+    dlInfo.textContent = notes.join(' ');
+    dlInfo.className = 'dl-info' + (warn ? ' warn' : '');
+    renderPreview();
+  }
+
+  function renderPreview() {
+    if (!lastQr) return;
+    var n = lastQr.getModuleCount(), quiet = borderEl.checked ? 4 : 0, total = n + quiet * 2;
+    var scale = Math.max(4, Math.floor(720 / total)), size = total * scale;
+    var cv = document.createElement('canvas');
+    cv.width = size; cv.height = size;
+    var ctx = cv.getContext('2d');
+    var transparent = trEl.checked && fmtEl.value !== 'jpg';
+    if (!transparent) { ctx.fillStyle = bgEl.value; ctx.fillRect(0, 0, size, size); }
+    ctx.fillStyle = fgEl.value;
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        if (lastQr.isDark(r, c)) ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+      }
+    }
+    img.src = cv.toDataURL('image/png');
+    var fr = $('frame');
+    if (transparent) {
+      fr.style.backgroundColor = '#fff';
+      fr.style.backgroundImage = 'linear-gradient(45deg,#e4e4e4 25%,transparent 25%,transparent 75%,#e4e4e4 75%),linear-gradient(45deg,#e4e4e4 25%,transparent 25%,transparent 75%,#e4e4e4 75%)';
+      fr.style.backgroundSize = '16px 16px';
+      fr.style.backgroundPosition = '0 0,8px 8px';
+    } else {
+      fr.style.backgroundColor = bgEl.value;
+      fr.style.backgroundImage = 'none';
+    }
+  }
+
+  function drawCanvas(g) {
+    var cv = document.createElement('canvas');
+    cv.width = g.px; cv.height = g.px;
+    var ctx = cv.getContext('2d');
+    if (fmtEl.value === 'jpg' || !trEl.checked) {
+      ctx.fillStyle = bgEl.value;
+      ctx.fillRect(0, 0, g.px, g.px);
+    }
+    ctx.fillStyle = fgEl.value;
+    for (var r = 0; r < g.n; r++) {
+      for (var c = 0; c < g.n; c++) {
+        if (lastQr.isDark(r, c)) ctx.fillRect((c + g.quiet) * g.scale, (r + g.quiet) * g.scale, g.scale, g.scale);
+      }
+    }
+    return cv;
+  }
+
+  function runs(g, cb) {
+    for (var r = 0; r < g.n; r++) {
+      var c = 0;
+      while (c < g.n) {
+        if (lastQr.isDark(r, c)) {
+          var s = c;
+          while (c < g.n && lastQr.isDark(r, c)) c++;
+          cb(s + g.quiet, r + g.quiet, c - s);
+        } else c++;
+      }
+    }
+  }
+
+  function makeSvg(g) {
+    var d = '';
+    runs(g, function (x, y, w) { d += 'M' + x + ' ' + y + 'h' + w + 'v1h-' + w + 'z'; });
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + g.total + ' ' + g.total + '" width="' + g.px + '" height="' + g.px + '" shape-rendering="crispEdges">' +
+      (trEl.checked ? '' : '<rect width="' + g.total + '" height="' + g.total + '" fill="' + bgEl.value + '"/>') +
+      '<path fill="' + fgEl.value + '" d="' + d + '"/></svg>';
+  }
+
+  function makePdf(g) {
+    var W = Math.round(g.px * 0.75 * 100) / 100;      // px to points
+    var u = W / g.total;
+    function rgb(h) { return hexToRgb(h).map(function (v) { return (v / 255).toFixed(4); }).join(' '); }
+    var body = 'q\n';
+    if (!trEl.checked) body += rgb(bgEl.value) + ' rg\n0 0 ' + W + ' ' + W + ' re f\n';
+    body += rgb(fgEl.value) + ' rg\n';
+    runs(g, function (x, y, w) {
+      body += (x * u).toFixed(3) + ' ' + (W - (y + 1) * u).toFixed(3) + ' ' + (w * u).toFixed(3) + ' ' + u.toFixed(3) + ' re\n';
+    });
+    body += 'f\nQ\n';
+    var objs = [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + W + '] /Contents 4 0 R >>',
+      '<< /Length ' + body.length + ' >>\nstream\n' + body + 'endstream'
+    ];
+    var out = '%PDF-1.4\n', offs = [];
+    objs.forEach(function (o, i) { offs.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+    var xref = out.length;
+    out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n';
+    offs.forEach(function (o) { out += ('0000000000' + o).slice(-10) + ' 00000 n \n'; });
+    out += 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF';
+    return out;
+  }
+
+  function saveBlob(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+
+  function doDownload() {
+    if (!lastQr) { setMsg('Generate a QR code first.', 'err'); return; }
+    var f = fmtEl.value, info = FMT[f], g = geometry();
+    var base = (fnameEl.value || '').replace(/[\\/:*?"<>|]+/g, '-').replace(/^[\s.]+|[\s.]+$/g, '') || 'qr-code';
+    var name = base + '.' + info.ext;
+    function done() { dlInfo.textContent = 'Saved as ' + name + '.'; dlInfo.className = 'dl-info'; }
+    try {
+      if (f === 'svg') { saveBlob(new Blob([makeSvg(g)], { type: info.mime }), name); done(); }
+      else if (f === 'pdf') { saveBlob(new Blob([makePdf(g)], { type: info.mime }), name); done(); }
+      else {
+        var cv = drawCanvas(g);
+        cv.toBlob(function (b) {
+          if (!b) { dlInfo.textContent = 'Could not create the ' + info.label + ' file in this browser. Try PNG.'; dlInfo.className = 'dl-info warn'; return; }
+          if (f === 'webp' && b.type !== 'image/webp') { dlInfo.textContent = 'This browser cannot save WebP. Try PNG or JPG.'; dlInfo.className = 'dl-info warn'; return; }
+          saveBlob(b, name); done();
+        }, info.mime, parseInt(qualEl.value, 10) / 100);
+      }
+    } catch (e) {
+      dlInfo.textContent = 'Download failed. Try a smaller size or a different format.';
+      dlInfo.className = 'dl-info warn';
+    }
+  }
+
+  [fmtEl, sizeEl, customEl, fgEl, bgEl, trEl, borderEl].forEach(function (el) {
+    el.addEventListener('input', updateDl);
+    el.addEventListener('change', updateDl);
+  });
+  qualEl.addEventListener('input', function () { $('qualVal').textContent = qualEl.value; });
+  dlBtn.addEventListener('click', doDownload);
+
+  /* ---------- Theme: light / dark + dark palettes ---------- */
+  var root = document.documentElement, swWrap = $('swatches');
+  function applyTheme(mode, pal, save) {
+    root.setAttribute('data-theme', mode);
+    root.setAttribute('data-palette', pal);
+    Array.prototype.forEach.call(document.querySelectorAll('.mode button'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-mode') === mode ? 'true' : 'false');
+    });
+    Array.prototype.forEach.call(swWrap.querySelectorAll('button'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-palette') === pal ? 'true' : 'false');
+    });
+    swWrap.hidden = (mode !== 'dark');
+    if (save) { try { localStorage.setItem('qrs-mode', mode); localStorage.setItem('qrs-palette', pal); } catch (e) {} }
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.mode button'), function (b) {
+    b.addEventListener('click', function () { applyTheme(b.getAttribute('data-mode'), root.getAttribute('data-palette'), true); });
+  });
+  Array.prototype.forEach.call(swWrap.querySelectorAll('button'), function (b) {
+    b.addEventListener('click', function () { applyTheme('dark', b.getAttribute('data-palette'), true); });
+  });
+  applyTheme(root.getAttribute('data-theme'), root.getAttribute('data-palette'), false);
+
+  ta.value = SAMPLE;
+  counts();
+  generate();
+})();
+</script>
+</body>
+</html>
