@@ -73,7 +73,6 @@ cd qr-code-generator
 qr-code-generator/
 ├── index.html    # the complete app (HTML, CSS and JavaScript)
 ├── README.md
-├── LICENSE
 └── .gitignore
 ```
 
